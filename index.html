@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>模拟电脑练手</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#eef1f5; --panel:#ffffff; --panel2:#f6f8fa; --ink:#1c2530; --ink2:#54626f;
+        --line:#d9e0e8; --accent:#0b6bcb; --accent-ink:#ffffff; --good:#1d9e62; --good-bg:#e5f6ec;
+        --warn:#b3540e; --warn-bg:#fdf0e2; --radius:14px;
+        --shadow:0 10px 30px rgba(20,40,70,.14);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#141a21; --panel:#1e262f; --panel2:#242f3a; --ink:#eef3f8; --ink2:#a9bac8;
+          --line:#35424f; --accent:#4da3e8; --accent-ink:#0b1c2c; --good:#43c984; --good-bg:#173527;
+          --warn:#f0a35e; --warn-bg:#3a2a18; --shadow:0 10px 30px rgba(0,0,0,.45);
+        }
+      }
+      html,body{ height:100%; }
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Segoe UI",system-ui,sans-serif;
+        -webkit-font-smoothing:antialiased;
+      }
+      .app{
+        display:grid; grid-template-columns:250px minmax(0,1fr) 300px; gap:14px;
+        max-width:1460px; margin:0 auto; padding:14px; min-height:100vh; align-items:start;
+      }
+      /* ---------- 左侧任务列表 ---------- */
+      .panel{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+      .tasks{ padding:16px 14px; position:sticky; top:14px; }
+      .tasks h2{ font-size:17px; margin:2px 4px 4px; }
+      .tasks .sub{ font-size:13px; color:var(--ink2); margin:0 4px 12px; line-height:1.55; }
+      .progress-wrap{ margin:0 4px 14px; }
+      .progress-label{ font-size:13px; color:var(--ink2); display:flex; justify-content:space-between; margin-bottom:6px; }
+      .progress-bar{ height:10px; background:var(--panel2); border:1px solid var(--line); border-radius:99px; overflow:hidden; }
+      .progress-fill{ height:100%; width:0%; background:var(--good); border-radius:99px; transition:width .5s ease; }
+      .task-btn{
+        display:flex; align-items:center; gap:11px; width:100%; text-align:left; cursor:pointer;
+        background:var(--panel2); border:2px solid var(--line); border-radius:12px;
+        padding:12px; margin-bottom:10px; font:inherit; color:var(--ink); min-height:56px;
+      }
+      .task-btn:hover{ border-color:var(--accent); }
+      .task-btn.active{ border-color:var(--accent); background:var(--panel); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+      .task-btn .ticon{ flex:0 0 38px; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; background:var(--panel); border:1px solid var(--line); }
+      .task-btn .ticon svg{ width:22px; height:22px; }
+      .task-btn .tname{ font-size:15.5px; font-weight:700; line-height:1.3; }
+      .task-btn .tdesc{ font-size:12.5px; color:var(--ink2); line-height:1.35; margin-top:2px; }
+      .task-btn .tdone{ margin-left:auto; flex:0 0 auto; font-size:12px; font-weight:700; color:var(--good); background:var(--good-bg); border-radius:99px; padding:4px 9px; display:none; }
+      .task-btn.is-done .tdone{ display:block; }
+      .all-done{ display:none; background:var(--good-bg); color:var(--ink); border-radius:12px; padding:12px; font-size:14px; line-height:1.6; margin-top:2px; }
+      .all-done.show{ display:block; }
+      .reset-all{
+        width:100%; margin-top:12px; cursor:pointer; font:inherit; font-size:14px; font-weight:700;
+        background:transparent; color:var(--ink2); border:1.5px dashed var(--line); border-radius:12px; padding:11px; min-height:46px;
+      }
+      .reset-all:hover{ color:var(--ink); border-color:var(--ink2); }
+      /* ---------- 中间模拟桌面 ---------- */
+      .stage{ min-width:0; }
+      .desktop{
+        position:relative; border-radius:18px; overflow:hidden; box-shadow:var(--shadow);
+        height:min(76vh,720px); min-height:540px; user-select:none;
+        background:linear-gradient(135deg,#2b7cd3 0%,#1b5fbd 42%,#7db8ec 78%,#a8d2f5 100%);
+        border:1px solid rgba(10,40,80,.35);
+      }
+      .desktop::before{
+        content:""; position:absolute; inset:0;
+        background:
+          radial-gradient(560px 300px at 78% 18%, rgba(255,255,255,.34), transparent 65%),
+          radial-gradient(700px 420px at 12% 88%, rgba(255,255,255,.16), transparent 60%);
+        pointer-events:none;
+      }
+      .desk-icons{ position:absolute; top:14px; left:14px; display:flex; flex-direction:column; gap:8px; z-index:3; }
+      .desk-icon{
+        width:92px; padding:10px 4px 8px; border-radius:10px; border:1.5px solid transparent;
+        background:transparent; cursor:pointer; font:inherit; color:#fff; text-align:center;
+      }
+      .desk-icon:hover,.desk-icon:focus-visible{ background:rgba(255,255,255,.18); border-color:rgba(255,255,255,.45); }
+      .desk-icon .dic{ width:44px; height:44px; margin:0 auto 5px; display:grid; place-items:center; filter:drop-shadow(0 2px 4px rgba(0,20,50,.35)); }
+      .desk-icon .dic svg{ width:42px; height:42px; }
+      .desk-icon .dlabel{ font-size:13px; font-weight:600; text-shadow:0 1px 3px rgba(0,25,60,.65); line-height:1.25; }
+      .desk-hint{
+        position:absolute; right:16px; top:16px; z-index:2; max-width:230px; color:#fff;
+        background:rgba(8,42,84,.42); border:1px solid rgba(255,255,255,.35); border-radius:12px;
+        padding:10px 12px; font-size:13px; line-height:1.6; text-shadow:0 1px 2px rgba(0,20,50,.4);
+      }
+      /* 窗口 */
+      .win-layer{ position:absolute; inset:0; z-index:5; pointer-events:none; }
+      .win{
+        pointer-events:auto; position:absolute; left:50%; top:44%; transform:translate(-50%,-50%);
+        width:min(600px,calc(100% - 24px)); max-height:calc(100% - 96px); display:flex; flex-direction:column;
+        background:#fbfcfd; color:#1c2530; border-radius:12px; overflow:hidden;
+        box-shadow:0 24px 60px rgba(3,25,55,.45), 0 0 0 1px rgba(10,40,80,.25);
+        animation:winIn .18s ease;
+      }
+      @keyframes winIn{ from{ opacity:0; transform:translate(-50%,-48%) scale(.97);} to{ opacity:1; transform:translate(-50%,-50%) scale(1);} }
+      .win-bar{
+        display:flex; align-items:center; gap:9px; background:#eef3f8; border-bottom:1px solid #d7e0ea;
+        padding:8px 8px 8px 14px; flex:0 0 auto;
+      }
+      .win-bar .wic{ width:20px; height:20px; display:grid; place-items:center; }
+      .win-bar .wic svg{ width:19px; height:19px; }
+      .win-title{ font-size:14.5px; font-weight:700; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .win-btns{ display:flex; gap:4px; }
+      .win-btn{
+        width:42px; height:34px; border:none; border-radius:7px; background:transparent; cursor:pointer;
+        font-size:15px; color:#33465a; display:grid; place-items:center; font-family:inherit;
+      }
+      .win-btn:hover{ background:#dde7f1; }
+      .win-btn.close:hover{ background:#e81123; color:#fff; }
+      .win-body{ padding:18px; overflow-y:auto; font-size:15px; line-height:1.6; }
+      .win-body h3{ margin:0 0 6px; font-size:18px; }
+      .win-body p{ margin:0 0 10px; }
+      .win-body .muted{ color:#5a6b7a; font-size:13.5px; }
+      /* 此电脑 / 磁盘 */
+      .drive{ border:1.5px solid #d7e0ea; border-radius:12px; padding:14px; margin-bottom:12px; background:#fff; }
+      .drive-head{ display:flex; align-items:center; gap:10px; font-weight:700; font-size:15.5px; margin-bottom:9px; }
+      .drive-head svg{ width:26px; height:26px; }
+      .drive-track{ height:16px; border-radius:99px; background:#e6ecf2; overflow:hidden; border:1px solid #cfdae6; }
+      .drive-fill{ height:100%; transition:width .8s ease, background .4s; }
+      .drive-fill.red{ background:linear-gradient(90deg,#d63a2f,#ef6359); }
+      .drive-fill.ok{ background:linear-gradient(90deg,#2e9e63,#4cc084); }
+      .drive-meta{ display:flex; justify-content:space-between; font-size:13px; color:#5a6b7a; margin-top:6px; }
+      .drive-meta .bad{ color:#c62f24; font-weight:700; }
+      .drive-meta .good-t{ color:#1d7a4a; font-weight:700; }
+      .big-btn{
+        display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font:inherit;
+        font-size:16px; font-weight:700; border-radius:11px; border:none; padding:13px 22px; min-height:50px;
+        background:#0b6bcb; color:#fff;
+      }
+      .big-btn:hover{ background:#095db1; }
+      .big-btn.green{ background:#1d9e62; } .big-btn.green:hover{ background:#178551; }
+      .big-btn.ghost{ background:#eef3f8; color:#22384e; border:1.5px solid #c9d6e4; }
+      .big-btn.ghost:hover{ background:#e2ebf5; }
+      .big-btn:disabled{ opacity:.45; cursor:not-allowed; }
+      .btn-row{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+      /* 清理勾选 */
+      .check-row{
+        display:flex; align-items:center; gap:12px; border:1.5px solid #d7e0ea; border-radius:12px;
+        background:#fff; padding:13px 14px; margin-bottom:10px; cursor:pointer; min-height:56px;
+      }
+      .check-row:hover{ border-color:#0b6bcb; }
+      .check-row input{ width:24px; height:24px; accent-color:#0b6bcb; flex:0 0 auto; cursor:pointer; }
+      .check-row .cname{ font-weight:700; font-size:15.5px; }
+      .check-row .cdesc{ font-size:13px; color:#5a6b7a; }
+      .check-row .csize{ margin-left:auto; font-weight:700; color:#0b6bcb; white-space:nowrap; }
+      .check-row.danger{ border-color:#ecc9c4; background:#fff8f7; }
+      .check-row.danger .csize{ color:#c62f24; }
+      .clean-progress{ display:none; margin-top:14px; }
+      .clean-progress.show{ display:block; }
+      .clean-progress .drive-track{ height:14px; }
+      /* 设置窗口 */
+      .settings-grid{ display:grid; grid-template-columns:168px 1fr; gap:16px; }
+      .set-nav{ display:flex; flex-direction:column; gap:6px; }
+      .set-nav button{
+        text-align:left; font:inherit; font-size:15px; font-weight:600; cursor:pointer; border:none;
+        background:transparent; color:#22384e; border-radius:9px; padding:12px; min-height:48px;
+        display:flex; align-items:center; gap:9px;
+      }
+      .set-nav button svg{ width:20px; height:20px; flex:0 0 auto; }
+      .set-nav button:hover{ background:#e8eff7; }
+      .set-nav button.on{ background:#dcebfb; color:#0b539f; }
+      .set-main{ min-width:0; }
+      .set-main h3{ display:flex; align-items:center; gap:9px; }
+      .row-card{ border:1.5px solid #d7e0ea; border-radius:12px; background:#fff; padding:14px; margin-bottom:11px; }
+      .row-flex{ display:flex; align-items:center; gap:12px; }
+      .row-flex .grow{ flex:1; min-width:0; }
+      .row-title{ font-weight:700; font-size:15.5px; }
+      .row-desc{ font-size:13.5px; color:#5a6b7a; margin-top:2px; }
+      /* 开关 */
+      .switch{ position:relative; flex:0 0 auto; width:58px; height:32px; border-radius:99px; background:#b9c7d4; border:none; cursor:pointer; transition:background .2s; padding:0; }
+      .switch::after{ content:""; position:absolute; top:4px; left:4px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .2s; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+      .switch.on{ background:#0b6bcb; }
+      .switch.on::after{ left:30px; }
+      .switch.green.on{ background:#1d9e62; }
+      .status-pill{ display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; border-radius:99px; padding:4px 11px; }
+      .status-pill.bad{ background:#fdeceb; color:#b3261e; }
+      .status-pill.good{ background:#e5f6ec; color:#14713f; }
+      .status-pill.mid{ background:#fdf0e2; color:#9a5410; }
+      /* 任务管理器 */
+      .tabs{ display:flex; gap:6px; border-bottom:2px solid #e0e8f0; margin-bottom:14px; }
+      .tabs button{
+        font:inherit; font-size:15px; font-weight:600; border:none; background:transparent; cursor:pointer;
+        padding:11px 16px; color:#5a6b7a; border-bottom:3px solid transparent; margin-bottom:-2px; min-height:46px;
+      }
+      .tabs button.on{ color:#0b539f; border-bottom-color:#0b6bcb; }
+      .app-row{ display:flex; align-items:center; gap:12px; border:1.5px solid #d7e0ea; border-radius:12px; background:#fff; padding:12px 14px; margin-bottom:10px; }
+      .app-row .aic{ width:36px; height:36px; border-radius:9px; display:grid; place-items:center; font-weight:800; color:#fff; flex:0 0 auto; font-size:16px; }
+      .impact{ font-size:12.5px; font-weight:700; border-radius:99px; padding:3px 10px; white-space:nowrap; }
+      .impact.high{ background:#fdeceb; color:#b3261e; }
+      .impact.low{ background:#eef3f8; color:#5a6b7a; }
+      .mini-btn{
+        font:inherit; font-size:14px; font-weight:700; cursor:pointer; border-radius:9px; border:none;
+        background:#0b6bcb; color:#fff; padding:10px 16px; min-height:42px; white-space:nowrap;
+      }
+      .mini-btn:hover{ background:#095db1; }
+      .mini-btn.off{ background:#e5f6ec; color:#14713f; cursor:default; }
+      /* 滑杆 */
+      input[type="range"]{ width:100%; accent-color:#0b6bcb; height:36px; cursor:pointer; }
+      .vol-bars{ display:flex; align-items:flex-end; gap:4px; height:34px; margin-top:8px; }
+      .vol-bars i{ width:12px; background:#c9d6e4; border-radius:3px 3px 0 0; display:block; }
+      .vol-bars.playing i{ background:#1d9e62; animation:vb .5s ease infinite alternate; }
+      .vol-bars i:nth-child(1){ height:30%; } .vol-bars i:nth-child(2){ height:55%; animation-delay:.08s; }
+      .vol-bars i:nth-child(3){ height:85%; animation-delay:.16s; } .vol-bars i:nth-child(4){ height:60%; animation-delay:.24s; }
+      .vol-bars i:nth-child(5){ height:95%; animation-delay:.32s; } .vol-bars i:nth-child(6){ height:45%; animation-delay:.4s; }
+      @keyframes vb{ from{ transform:scaleY(.55);} to{ transform:scaleY(1);} }
+      .radio-row{ display:flex; align-items:center; gap:12px; border:1.5px solid #d7e0ea; border-radius:12px; background:#fff; padding:13px 14px; margin-bottom:10px; cursor:pointer; min-height:56px; font:inherit; text-align:left; width:100%; color:#1c2530; }
+      .radio-row:hover{ border-color:#0b6bcb; }
+      .radio-row input{ width:22px; height:22px; accent-color:#0b6bcb; flex:0 0 auto; }
+      .radio-row.picked{ border-color:#1d9e62; background:#f4fbf6; }
+      /* 任务栏 */
+      .taskbar{
+        position:absolute; left:0; right:0; bottom:0; height:56px; z-index:8;
+        background:rgba(240,245,250,.88); backdrop-filter:blur(14px); border-top:1px solid rgba(255,255,255,.6);
+        display:flex; align-items:center; padding:0 10px; gap:6px; color:#1c2530;
+      }
+      .tb-start{
+        display:flex; align-items:center; gap:8px; font:inherit; font-size:15px; font-weight:700; cursor:pointer;
+        border:none; background:transparent; border-radius:9px; padding:9px 14px; min-height:44px; color:#1c2530;
+      }
+      .tb-start:hover,.tb-start.open{ background:rgba(11,107,203,.14); }
+      .tb-start svg{ width:22px; height:22px; }
+      .tb-app{
+        width:46px; height:46px; border:none; background:transparent; border-radius:9px; cursor:pointer;
+        display:grid; place-items:center; position:relative;
+      }
+      .tb-app:hover{ background:rgba(11,107,203,.12); }
+      .tb-app svg{ width:25px; height:25px; }
+      .tb-app.running::after{ content:""; position:absolute; bottom:3px; left:50%; transform:translateX(-50%); width:16px; height:3px; border-radius:99px; background:#0b6bcb; }
+      .tb-right{ margin-left:auto; display:flex; align-items:center; gap:4px; }
+      .tb-tray{ display:flex; align-items:center; gap:9px; padding:7px 10px; border-radius:9px; }
+      .tb-tray svg{ width:19px; height:19px; display:block; }
+      .tb-clock{ text-align:right; font-size:12.5px; line-height:1.35; padding:4px 8px; font-variant-numeric:tabular-nums; }
+      /* 开始菜单 */
+      .start-menu{
+        position:absolute; left:10px; bottom:66px; z-index:9; width:min(330px,calc(100% - 20px));
+        background:rgba(248,250,252,.97); border-radius:14px; box-shadow:0 20px 50px rgba(3,25,55,.4);
+        border:1px solid rgba(160,185,215,.6); padding:14px; display:none; color:#1c2530;
+        animation:winIn2 .16s ease;
+      }
+      .start-menu.show{ display:block; }
+      @keyframes winIn2{ from{ opacity:0; transform:translateY(8px);} to{ opacity:1; transform:none;} }
+      .start-menu .sm-title{ font-size:13px; color:#5a6b7a; margin:2px 4px 10px; font-weight:700; }
+      .sm-item{
+        display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; font-size:15.5px; font-weight:600;
+        background:transparent; border:none; border-radius:10px; padding:12px; cursor:pointer; min-height:52px; color:#1c2530;
+      }
+      .sm-item:hover{ background:#e3edf8; }
+      .sm-item svg{ width:26px; height:26px; flex:0 0 auto; }
+      /* 桌面提示气泡 */
+      .desk-toast{
+        position:absolute; left:50%; bottom:70px; transform:translateX(-50%) translateY(16px); z-index:12;
+        background:rgba(16,32,48,.94); color:#fff; font-size:14.5px; line-height:1.55; border-radius:12px;
+        padding:12px 18px; max-width:min(480px,calc(100% - 32px)); text-align:center; opacity:0; pointer-events:none;
+        transition:opacity .25s, transform .25s; box-shadow:0 12px 30px rgba(0,0,0,.35);
+      }
+      .desk-toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+      /* ---------- 右侧步骤指引 ---------- */
+      .guide{ padding:18px 16px; position:sticky; top:14px; }
+      .guide .g-task{ font-size:19px; font-weight:800; margin:0 0 4px; line-height:1.35; }
+      .guide .g-intro{ font-size:13.5px; color:var(--ink2); line-height:1.6; margin:0 0 14px; }
+      .steps{ list-style:none; margin:0 0 6px; padding:0; }
+      .steps li{
+        display:flex; gap:11px; padding:11px 12px; border-radius:12px; margin-bottom:8px;
+        border:1.5px solid var(--line); background:var(--panel2); color:var(--ink2); font-size:14.5px; line-height:1.6;
+      }
+      .steps li .num{
+        flex:0 0 26px; width:26px; height:26px; border-radius:50%; background:var(--panel); border:1.5px solid var(--line);
+        display:grid; place-items:center; font-size:13.5px; font-weight:800; margin-top:1px;
+      }
+      .steps li.current{ border-color:var(--accent); background:var(--panel); color:var(--ink); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+      .steps li.current .num{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .steps li.done{ color:var(--ink2); background:var(--good-bg); border-color:transparent; }
+      .steps li.done .num{ background:var(--good); border-color:var(--good); color:#fff; }
+      .steps li .sub-progress{ display:block; font-size:13px; font-weight:700; color:var(--accent); margin-top:3px; }
+      .hint-btn{
+        width:100%; font:inherit; font-size:15px; font-weight:700; cursor:pointer; border-radius:12px;
+        background:var(--warn-bg); color:var(--warn); border:1.5px solid transparent; padding:13px; min-height:50px; margin-top:6px;
+      }
+      .hint-btn:hover{ border-color:var(--warn); }
+      .hint-box{
+        display:none; background:var(--warn-bg); border-radius:12px; padding:13px 14px; font-size:14.5px;
+        line-height:1.65; margin-top:10px; color:var(--ink);
+      }
+      .hint-box.show{ display:block; }
+      .reset-task{
+        width:100%; font:inherit; font-size:15px; font-weight:700; cursor:pointer; border-radius:12px; margin-top:10px;
+        background:transparent; color:var(--ink); border:1.5px solid var(--line); padding:13px; min-height:50px;
+      }
+      .reset-task:hover{ border-color:var(--ink2); }
+      .gentle{ font-size:13px; color:var(--ink2); line-height:1.6; margin:14px 2px 0; }
+      /* ---------- 庆祝弹窗 ---------- */
+      .celebrate{
+        position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+        background:rgba(10,22,38,.55); padding:18px;
+      }
+      .celebrate.show{ display:flex; }
+      .cel-card{
+        background:var(--panel); color:var(--ink); border-radius:20px; max-width:460px; width:100%;
+        padding:28px 24px 22px; text-align:center; box-shadow:0 30px 70px rgba(0,0,0,.4); position:relative; overflow:hidden;
+        max-height:calc(100vh - 36px); overflow-y:auto;
+      }
+      .cel-card .cel-emoji{ font-size:52px; line-height:1; }
+      .cel-card h3{ font-size:23px; margin:12px 0 6px; }
+      .cel-card .cel-sub{ color:var(--ink2); font-size:14.5px; line-height:1.6; margin:0 0 14px; }
+      .cel-list{ text-align:left; background:var(--good-bg); border-radius:14px; padding:14px 16px; margin:0 0 18px; }
+      .cel-list .cl-title{ font-weight:800; font-size:14.5px; margin-bottom:8px; }
+      .cel-list ul{ margin:0; padding-left:20px; font-size:14.5px; line-height:1.75; }
+      .cel-btns{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+      .cel-btns .big-btn{ flex:1; min-width:140px; }
+      .cel-btns .big-btn.ghost{ background:var(--panel2); color:var(--ink); border-color:var(--line); }
+      .confetti{ position:absolute; top:-12px; width:9px; height:15px; border-radius:2px; opacity:.9; animation:fall linear forwards; pointer-events:none; }
+      @keyframes fall{ to{ transform:translateY(560px) rotate(560deg); opacity:.4; } }
+      /* ---------- 响应式 ---------- */
+      @media (max-width:1080px){
+        .app{ grid-template-columns:210px minmax(0,1fr) 270px; }
+      }
+      @media (max-width:860px){
+        .app{ grid-template-columns:1fr; padding:10px; gap:10px; }
+        .tasks{ position:static; order:1; }
+        .stage{ order:2; }
+        .guide{ position:static; order:3; }
+        .task-list{ display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+        .task-btn{ flex:0 0 168px; margin-bottom:0; flex-direction:column; align-items:flex-start; gap:7px; min-height:104px; }
+        .task-btn .tdone{ margin-left:0; }
+        .tasks .sub,.progress-wrap{ display:none; }
+        .desktop{ height:520px; min-height:520px; }
+        .desk-hint{ display:none; }
+        .settings-grid{ grid-template-columns:1fr; }
+        .set-nav{ flex-direction:row; flex-wrap:wrap; }
+        .set-nav button{ flex:1 1 42%; }
+        .win{ top:46%; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        *{ animation-duration:.01ms !important; transition-duration:.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <!-- 左侧：任务列表 -->
+      <aside class="panel tasks" aria-label="任务列表">
+        <h2>选一个问题，动手练</h2>
+        <p class="sub">这是一台假电脑，怎么点都不会弄坏。跟着右边的步骤一步步来，练会了再去弄真电脑，心里就有底了。</p>
+        <div class="progress-wrap">
+          <div class="progress-label"><span>总进度</span><span id="progressText">0 / 5 个任务</span></div>
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+        <div class="task-list" id="taskList"></div>
+        <div class="all-done" id="allDone">太厉害了，5 个问题你全都会修了！以后真电脑遇到这些毛病，照着练过的方法做就行。</div>
+        <button class="reset-all" id="resetAllBtn" type="button">全部重来一遍</button>
+      </aside>
+
+      <!-- 中间：模拟桌面 -->
+      <main class="stage">
+        <div class="desktop" id="desktop">
+          <div class="desk-icons" id="deskIcons"></div>
+          <div class="desk-hint">这台电脑是假的，放心大胆点。<br>点错了也没关系，下面有温和提醒。</div>
+          <div class="win-layer" id="winLayer"></div>
+          <div class="start-menu" id="startMenu"></div>
+          <div class="taskbar" id="taskbar"></div>
+          <div class="desk-toast" id="deskToast" role="status"></div>
+        </div>
+      </main>
+
+      <!-- 右侧：步骤指引 -->
+      <aside class="panel guide" aria-label="步骤指引">
+        <h2 class="g-task" id="guideTitle"></h2>
+        <p class="g-intro" id="guideIntro"></p>
+        <ol class="steps" id="stepList"></ol>
+        <button class="hint-btn" id="hintBtn" type="button">卡住了？点我看提示</button>
+        <div class="hint-box" id="hintBox"></div>
+        <button class="reset-task" id="resetTaskBtn" type="button">这个任务重新练</button>
+        <p class="gentle">放心：这里所有操作都只发生在这台假电脑里，不会动你真正的电脑和文件。</p>
+      </aside>
+    </div>
+
+    <!-- 完成庆祝 -->
+    <div class="celebrate" id="celebrate" role="dialog" aria-modal="true">
+      <div class="cel-card" id="celCard">
+        <div class="cel-emoji" id="celEmoji">🎉</div>
+        <h3 id="celTitle"></h3>
+        <p class="cel-sub" id="celSub"></p>
+        <div class="cel-list">
+          <div class="cl-title">你刚刚做对了这些事：</div>
+          <ul id="celList"></ul>
+        </div>
+        <div class="cel-btns">
+          <button class="big-btn green" id="celNext" type="button">练下一个</button>
+          <button class="big-btn ghost" id="celAgain" type="button">再练一遍这个</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    "use strict";
+    /* ================= 图标（内联 SVG） ================= */
+    function svg(paths, vb){ return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' + paths + '</svg>'; }
+    var IC = {
+      pc: svg('<rect x="3" y="4" width="18" height="12" rx="2" fill="#4da3e8"/><rect x="5.5" y="6.5" width="13" height="7" rx="1" fill="#dff0ff"/><path d="M9 20h6M12 16v4" stroke="#2b6cb0" stroke-width="2" stroke-linecap="round"/>'),
+      gear: svg('<circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#5a6b7a" stroke-width="1.8"/><path d="M12 2.8l1.2 2.7 2.9-.7 1 2.8 2.9.8-1.1 2.8 1.1 2.8-2.9.8-1 2.8-2.9-.7L12 21.2l-1.2-2.7-2.9.7-1-2.8L4 15.6l1.1-2.8L4 10l2.9-.8 1-2.8 2.9.7z" fill="#8fa9bf"/>'),
+      gauge: svg('<path d="M4 15a8 8 0 1 1 16 0" stroke="#e08a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M12 15l4.2-4.2" stroke="#c62f24" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15" r="1.8" fill="#33465a"/><path d="M4 19h16" stroke="#8fa9bf" stroke-width="2.2" stroke-linecap="round"/>'),
+      trash: svg('<path d="M5 6h14l-1.2 13a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 6z" fill="#9db6c9"/><path d="M3.5 6h17M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" stroke="#5a6b7a" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 10v6M14.5 10v6" stroke="#eaf3fb" stroke-width="1.8" stroke-linecap="round"/>'),
+      folder: svg('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2.5h7A1.5 1.5 0 0 1 20 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3 17.5v-11z" fill="#f2c14e"/><path d="M3 10h17v7.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3 17.5V10z" fill="#ffd873"/>'),
+      win: svg('<path d="M4 5.2l7.5-1v7.3H4zM12.8 3.9L20 3v8.5h-7.2zM4 12.5h7.5v7.3L4 18.8zM12.8 12.5H20V21l-7.2-.9z" fill="#2b9be8"/>'),
+      disk: svg('<rect x="3" y="7" width="18" height="11" rx="2" fill="#7d94a8"/><circle cx="8" cy="12.5" r="2.2" fill="#eaf3fb"/><rect x="13" y="11" width="5.5" height="3" rx="1" fill="#4cc084"/>'),
+      wifi: svg('<path d="M3 10.5a13 13 0 0 1 18 0M6 14a8.5 8.5 0 0 1 12 0M8.8 17.2a4.5 4.5 0 0 1 6.4 0" stroke="#2b9be8" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.7" fill="#2b9be8"/>'),
+      wifiOff: svg('<path d="M3 10.5a13 13 0 0 1 5-3.2M21 10.5a13 13 0 0 0-9.5-4.6M6 14a8.5 8.5 0 0 1 3.4-2M18 14a8.5 8.5 0 0 0-2.5-1.9" stroke="#b0bec9" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="20" r="1.7" fill="#b0bec9"/><path d="M4 4l16 16" stroke="#d63a2f" stroke-width="2.4" stroke-linecap="round"/>'),
+      vol: svg('<path d="M4 10v4h3.5L12 18V6l-4.5 4H4z" fill="#2b9be8"/><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10" stroke="#2b9be8" stroke-width="2" stroke-linecap="round"/>'),
+      volMute: svg('<path d="M4 10v4h3.5L12 18V6l-4.5 4H4z" fill="#b0bec9"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke="#d63a2f" stroke-width="2.2" stroke-linecap="round"/>'),
+      batt: svg('<rect x="2.5" y="8" width="17" height="8.5" rx="2" fill="#fff" stroke="#5a6b7a" stroke-width="1.7"/><rect x="4.3" y="9.8" width="7" height="4.9" rx="1" fill="#e08a2e"/><path d="M21.5 11v2.5" stroke="#5a6b7a" stroke-width="2.2" stroke-linecap="round"/>'),
+      battGood: svg('<rect x="2.5" y="8" width="17" height="8.5" rx="2" fill="#fff" stroke="#5a6b7a" stroke-width="1.7"/><rect x="4.3" y="9.8" width="13.4" height="4.9" rx="1" fill="#2e9e63"/><path d="M21.5 11v2.5" stroke="#5a6b7a" stroke-width="2.2" stroke-linecap="round"/>'),
+      bolt: svg('<path d="M13 2.5L5 13.5h5L9.5 21.5 18 10h-5.2z" fill="#f2c14e" stroke="#d9a521" stroke-width="1.2" stroke-linejoin="round"/>'),
+      clean: svg('<path d="M9 3.5h6l-.7 3H9.7z" fill="#8fa9bf"/><path d="M12 6.5v13" stroke="#5a6b7a" stroke-width="2.2" stroke-linecap="round"/><path d="M8.5 20.5c1-2.2 2-3.2 3.5-3.2s2.5 1 3.5 3.2c-1.2.7-2.3 1-3.5 1s-2.3-.3-3.5-1z" fill="#e08a2e"/><path d="M17.5 4.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z" fill="#4da3e8"/>'),
+      check: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.8l4.4 4.4L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    };
+
+    /* ================= 任务定义 ================= */
+    var TASKS = [
+      {
+        id:"disk", name:"C 盘满了", desc:"清出空间，红条变绿条", icon:"disk",
+        intro:"电脑提示空间不足，多半是 C 盘塞满了。我们先看一眼，再把能清的垃圾清掉。",
+        steps:[
+          { text:"点桌面上的「此电脑」图标，打开它", hint:"看桌面左边，蓝色小电脑图标就是「此电脑」。点一下就能打开。", target:"open-pc" },
+          { text:"看看 C 盘：它已经变红了。点 C 盘下面的「磁盘清理」按钮", hint:"红色是在提醒你盘快满了。按钮就在 C 盘那一块的下面，写着「磁盘清理」四个字。", target:"open-cleanup" },
+          { text:"勾选「临时文件」和「回收站」这两项（点小方框打上勾）", hint:"这两样都是可以放心清掉的垃圾。千万别勾「我的重要文件」，那是你的宝贝，勾错了也没事，下面有提醒。", target:"cleanup-checks" },
+          { text:"点绿色的「开始清理」按钮，等它清完", hint:"按钮在窗口下面，绿色的那个。点完稍微等几秒，它自己会清完。", target:"do-clean" }
+        ],
+        celTitle:"C 盘清理完成！",
+        celSub:"红色的 C 盘变回了健康的绿色，一下子空出了 3.9 GB，电脑不会再喊空间不足了。",
+        celList:["先打开「此电脑」看清楚哪个盘满了","用「磁盘清理」找垃圾，不用自己到处翻文件夹","只勾临时文件和回收站，没碰重要文件","清理完确认空间真的变大了"]
+      },
+      {
+        id:"wifi", name:"WiFi 连不上", desc:"打开开关，重新连上网", icon:"wifi",
+        intro:"上不了网先别急着报修。很多时候只是 WiFi 开关被关了，我们一步步把它打开、重新连上。",
+        steps:[
+          { text:"点桌面上的「设置」图标，打开设置", hint:"桌面左边那个灰色齿轮就是「设置」。任务栏最右边的小图标也能打开，不过桌面这个最好找。", target:"open-settings" },
+          { text:"在设置里点「网络和 WiFi」", hint:"看设置窗口左边一列，点写着「网络和 WiFi」的那一行。", target:"nav-wifi" },
+          { text:"把 WiFi 的开关打开（点一下灰色的开关，让它变蓝）", hint:"开关在页面最上面，灰色是关着的。点一下，变蓝就是打开了。", target:"wifi-on" },
+          { text:"在下面的名单里找到「我家的 WiFi」，点它右边的「连接」", hint:"名单里有好几个名字，认准「我家的 WiFi」这几个字，别连邻居家的哦。", target:"wifi-connect" }
+        ],
+        celTitle:"WiFi 连上了！",
+        celSub:"网络恢复正常，现在可以正常上网、看视频了。以后连不上，先看看开关有没有被关掉。",
+        celList:["从「设置」里找到了网络设置","发现 WiFi 开关是关着的，把它打开了","在名单里选对了自己家的 WiFi","点了连接，确认状态变成「已连接」"]
+      },
+      {
+        id:"startup", name:"开机太卡", desc:"关掉没用的开机启动", icon:"gauge",
+        intro:"开机慢，常常是一堆软件抢着一起启动。我们把不需要的关掉，开机就能快不少。",
+        steps:[
+          { text:"点桌面上的「任务管理器」图标，打开它", hint:"桌面左边，图标像个小仪表盘的就是「任务管理器」。", target:"open-taskmgr" },
+          { text:"点窗口上方的「启动」两个字", hint:"窗口最上面有一排字，点其中的「启动」。那里列着所有开机自动打开的软件。", target:"tab-startup" },
+          { text:"把 3 个「影响：高」的软件逐个点「禁用」（聊天、音乐、购物各一个）", hint:"点每个软件右边的蓝色「禁用」按钮。「输入法」和「安全软件」影响是低的，别动它们，留着有用。", target:"disable-apps" }
+        ],
+        celTitle:"开机变快了！",
+        celSub:"关掉了 3 个抢着开机的软件，下次开机预计从 2 分钟缩短到 40 秒左右。",
+        celList:["打开任务管理器找到了「启动」列表","看懂了「影响：高」就是最拖慢开机的","逐个禁用了不需要的软件","没误关输入法和安全软件"]
+      },
+      {
+        id:"sound", name:"电脑没声音", desc:"取消静音，选对扬声器", icon:"vol",
+        intro:"没声音别慌，多半是被静音了，或者声音跑去了别的设备。我们在设置里把它找回来。",
+        steps:[
+          { text:"点桌面上的「设置」图标，打开设置", hint:"桌面左边那个灰色齿轮就是「设置」，点一下打开。", target:"open-settings" },
+          { text:"在设置里点「声音」", hint:"看设置窗口左边一列，点写着「声音」的那一行，图标是个小喇叭。", target:"nav-sound" },
+          { text:"现在是静音状态，点「取消静音」按钮", hint:"页面上有个红色提示写着「已静音」，旁边的按钮就是「取消静音」，点它。", target:"unmute" },
+          { text:"声音要从「扬声器」出来：点一下「扬声器（电脑自带）」那一行", hint:"现在选错成了显示器，所以听不见。点带「扬声器」字样的那一行，前面圆圈被选中就对了。", target:"pick-speaker" },
+          { text:"点「播放测试声音」，听听有没有声", hint:"按钮是蓝色的，写着「播放测试声音」。点完会响起一段小音乐，下面的小绿条会跳动。", target:"test-sound" }
+        ],
+        celTitle:"声音回来了！",
+        celSub:"静音取消了，声音也切回了扬声器。以后没声音，先查这两处，八成能自己解决。",
+        celList:["从「设置」里找到了声音设置","发现电脑被静音了，把它取消了","发现输出设备选错了，切回扬声器","播放测试声音，确认真的有声了"]
+      },
+      {
+        id:"battery", name:"笔记本电池不耐用", desc:"开省电模式，续航变长", icon:"batt",
+        intro:"电池掉得快，可以先开省电模式、把费电的设置降下来，能多撑不少时间。",
+        steps:[
+          { text:"点桌面上的「设置」图标，打开设置", hint:"桌面左边那个灰色齿轮就是「设置」，点一下打开。", target:"open-settings" },
+          { text:"在设置里点「电池和电源」", hint:"看设置窗口左边一列，点写着「电池和电源」的那一行，图标是个小电池。", target:"nav-battery" },
+          { text:"把「省电模式」的开关打开（点一下，让它变绿）", hint:"开关在页面上面，灰色是关着的。打开后电脑会自动少花点电。", target:"saver-on" },
+          { text:"把屏幕亮度调低：点一下「调低亮度」按钮", hint:"屏幕是最费电的部件之一。按钮就在亮度那一栏里，点一下亮度就降到舒服又省电的程度。", target:"dim" },
+          { text:"把「后台偷偷运行的软件」关掉：点它右边的开关", hint:"有些软件你没打开，它也在后台偷偷耗电。把这一行的开关关掉（变灰就是关了）。", target:"bg-off" }
+        ],
+        celTitle:"续航变长了！",
+        celSub:"预计能用的时间从 2 小时变成了 4 个半小时，出门半天不用带充电器了。",
+        celList:["从「设置」里找到了电池设置","打开了省电模式","把最费电的屏幕亮度调低了","关掉了在后台偷偷耗电的软件"]
+      }
+    ];
+
+    /* ================= 状态 ================= */
+    function freshFlags(){
+      return {
+        checks:{ temp:false, recycle:false, thumb:false, docs:false },
+        cleaning:false, cleaned:false,
+        wifiOn:false, wifiConnected:false,
+        tmTab:"process",
+        disabled:{},
+        unmuted:false, speaker:false, tested:false,
+        saver:false, dimmed:false, bgOff:false
+      };
+    }
+    var prog = {};
+    TASKS.forEach(function(t){ prog[t.id] = { step:0, done:false, f:freshFlags() }; });
+    var current = "disk";
+    var openApp = null;        // null | 'pc' | 'cleanup' | 'settings' | 'taskmgr'
+    var settingsPage = "wifi"; // 设置窗口当前页
+    var startOpen = false;
+    var audioCtx = null;
+
+    function task(){ return TASKS.filter(function(t){ return t.id===current; })[0]; }
+    function P(){ return prog[current]; }
+    function curStep(){ var p=P(); return p.done ? null : task().steps[p.step]; }
+    function target(){ var s=curStep(); return s ? s.target : null; }
+
+    /* ================= 小工具 ================= */
+    var $ = function(id){ return document.getElementById(id); };
+    var toastTimer = null;
+    function toast(msg){
+      var el = $("deskToast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 3200);
+    }
+    function gentle(what){
+      toast("没事的，这台是假电脑，怎么点都不会坏。当前这一步不用" + what + "，看看右边的高亮步骤，跟着它做就行。");
+    }
+    function beep(freq, t0, dur){
+      try{
+        if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+        if(audioCtx.state==="suspended"){ audioCtx.resume(); }
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type="sine"; o.frequency.value=freq;
+        var s = audioCtx.currentTime + t0;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(0.22, s+0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, s+dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(s); o.stop(s+dur+0.05);
+      }catch(e){ /* 没有声音设备也没关系，画面上有提示 */ }
+    }
+    function playTestSound(){ beep(523,0,0.22); beep(659,0.18,0.22); beep(784,0.36,0.34); }
+    function playWinSound(){ beep(659,0,0.16); beep(784,0.13,0.16); beep(1047,0.26,0.3); }
+
+    /* ================= 步骤推进 ================= */
+    function advance(){
+      var p = P(), t = task();
+      if(p.step < t.steps.length-1){
+        p.step++;
+        $("hintBox").classList.remove("show");
+        renderGuide(); renderWindow(); renderTaskbar();
+      } else {
+        completeTask();
+      }
+    }
+    function tryAction(action){
+      if(P().done){ return true; }
+      if(target() === action){ advance(); return true; }
+      return false;
+    }
+    function completeTask(){
+      var p = P();
+      p.done = true;
+      playWinSound();
+      renderTasks(); renderGuide(); renderWindow(); renderTaskbar();
+      var t = task();
+      $("celTitle").textContent = t.celTitle;
+      $("celSub").textContent = t.celSub;
+      $("celList").innerHTML = t.celList.map(function(x){ return "<li>"+x+"</li>"; }).join("");
+      var nextBtn = $("celNext");
+      var nxt = TASKS.filter(function(x){ return !prog[x.id].done; })[0];
+      nextBtn.textContent = nxt ? ("练下一个：" + nxt.name) : "太棒了，全部练完啦";
+      $("celebrate").classList.add("show");
+      spawnConfetti();
+      if(!nxt){ $("allDone").classList.add("show"); }
+    }
+    function spawnConfetti(){
+      var card = $("celCard");
+      card.querySelectorAll(".confetti").forEach(function(c){ c.remove(); });
+      var colors = ["#0b6bcb","#1d9e62","#f2c14e","#ef6359","#7db8ec"];
+      for(var i=0;i<28;i++){
+        var c = document.createElement("i");
+        c.className = "confetti";
+        c.style.left = (Math.random()*96) + "%";
+        c.style.background = colors[i % colors.length];
+        c.style.animationDuration = (1.6 + Math.random()*1.6) + "s";
+        c.style.animationDelay = (Math.random()*0.5) + "s";
+        card.appendChild(c);
+      }
+    }
+    function selectTask(id, keepWindow){
+      current = id;
+      if(!keepWindow){ openApp = null; }
+      startOpen = false;
+      $("hintBox").classList.remove("show");
+      $("celebrate").classList.remove("show");
+      renderAll();
+    }
+    function resetTask(id){
+      prog[id] = { step:0, done:false, f:freshFlags() };
+      if(id===current){ openApp=null; startOpen=false; $("hintBox").classList.remove("show"); }
+      $("allDone").classList.remove("show");
+      renderAll();
+      toast("已经重置好了，从第一步重新练。慢慢来，不着急。");
+    }
+
+    /* ================= 左侧任务列表 ================= */
+    function renderTasks(){
+      $("taskList").innerHTML = TASKS.map(function(t){
+        var p = prog[t.id];
+        return '<button type="button" class="task-btn' + (t.id===current?" active":"") + (p.done?" is-done":"") + '" data-task="'+t.id+'">'
+          + '<span class="ticon">'+IC[t.icon]+'</span>'
+          + '<span><span class="tname">'+t.name+'</span><span class="tdesc" style="display:block">'+t.desc+'</span></span>'
+          + '<span class="tdone">已练会</span></button>';
+      }).join("");
+      var doneCount = TASKS.filter(function(t){ return prog[t.id].done; }).length;
+      $("progressText").textContent = doneCount + " / 5 个任务";
+      $("progressFill").style.width = (doneCount*20) + "%";
+      document.querySelectorAll(".task-btn").forEach(function(b){
+        b.addEventListener("click", function(){ selectTask(b.getAttribute("data-task")); });
+      });
+    }
+
+    /* ================= 右侧步骤指引 ================= */
+    function stepSubProgress(t, p){
+      if(t.id==="disk" && p.step===2){
+        var n = (p.f.checks.temp?1:0) + (p.f.checks.recycle?1:0);
+        return "已勾选 " + n + " / 2 项";
+      }
+      if(t.id==="startup" && p.step===2){
+        var d = Object.keys(p.f.disabled).length;
+        return "已禁用 " + d + " / 3 个";
+      }
+      return "";
+    }
+    function renderGuide(){
+      var t = task(), p = P();
+      $("guideTitle").textContent = t.name;
+      $("guideIntro").textContent = p.done ? "这个任务你已经练会了！想再巩固一下，点下面「这个任务重新练」就行。" : t.intro;
+      $("stepList").innerHTML = t.steps.map(function(s, i){
+        var cls = p.done || i < p.step ? "done" : (i===p.step ? "current" : "");
+        var mark = (p.done || i < p.step) ? IC.check : (i+1);
+        var sub = (i===p.step && !p.done) ? stepSubProgress(t, p) : "";
+        return '<li class="'+cls+'"><span class="num">'+mark+'</span><span>'+s.text+(sub?'<span class="sub-progress">'+sub+'</span>':"")+'</span></li>';
+      }).join("");
+    }
+
+    /* ================= 桌面图标 / 任务栏 / 开始菜单 ================= */
+    var DESK_APPS = [
+      { app:"pc", label:"此电脑", icon:"pc" },
+      { app:"settings", label:"设置", icon:"gear" },
+      { app:"taskmgr", label:"任务管理器", icon:"gauge" },
+      { app:"trash", label:"回收站", icon:"trash" },
+      { app:"docs", label:"我的文档", icon:"folder" }
+    ];
+    function renderDeskIcons(){
+      $("deskIcons").innerHTML = DESK_APPS.map(function(a){
+        return '<button type="button" class="desk-icon" data-app="'+a.app+'"><span class="dic">'+IC[a.icon]+'</span><span class="dlabel">'+a.label+'</span></button>';
+      }).join("");
+      document.querySelectorAll(".desk-icon").forEach(function(b){
+        b.addEventListener("click", function(){ openDesktopApp(b.getAttribute("data-app")); });
+      });
+    }
+    function wifiIconHtml(){
+      var w = prog.wifi.f;
+      return (w.wifiOn && w.wifiConnected) || prog.wifi.done ? IC.wifi : IC.wifiOff;
+    }
+    function volIconHtml(){
+      var s = prog.sound.f;
+      return (s.unmuted && s.speaker) || prog.sound.done ? IC.vol : IC.volMute;
+    }
+    function battIconHtml(){
+      return prog.battery.done ? IC.battGood : IC.batt;
+    }
+    function renderTaskbar(){
+      var now = new Date();
+      var hh = now.getHours(), mm = ("0"+now.getMinutes()).slice(-2);
+      var dateStr = now.getFullYear()+"/"+(now.getMonth()+1)+"/"+now.getDate();
+      $("taskbar").innerHTML =
+        '<button type="button" class="tb-start'+(startOpen?" open":"")+'" id="tbStart">'+IC.win+'<span>开始</span></button>'
+        + DESK_APPS.slice(0,3).map(function(a){
+            return '<button type="button" class="tb-app'+(openApp===a.app?" running":"")+'" data-app="'+a.app+'" aria-label="'+a.label+'">'+IC[a.icon]+'</button>';
+          }).join("")
+        + '<div class="tb-right"><div class="tb-tray"><span title="网络">'+wifiIconHtml()+'</span><span title="声音">'+volIconHtml()+'</span><span title="电池">'+battIconHtml()+'</span></div>'
+        + '<div class="tb-clock">'+hh+':'+mm+'<br>'+dateStr+'</div></div>';
+      $("tbStart").addEventListener("click", function(){
+        startOpen = !startOpen;
+        renderStartMenu(); renderTaskbar();
+      });
+      document.querySelectorAll(".tb-app").forEach(function(b){
+        b.addEventListener("click", function(){ openDesktopApp(b.getAttribute("data-app")); });
+      });
+    }
+    function renderStartMenu(){
+      var m = $("startMenu");
+      if(!startOpen){ m.classList.remove("show"); m.innerHTML=""; return; }
+      m.innerHTML = '<div class="sm-title">常用程序（点一个打开）</div>'
+        + DESK_APPS.map(function(a){
+            return '<button type="button" class="sm-item" data-app="'+a.app+'">'+IC[a.icon]+'<span>'+a.label+'</span></button>';
+          }).join("")
+        + '<button type="button" class="sm-item" data-app="clean"><span style="width:26px;height:26px;display:inline-block">'+IC.clean+'</span><span>磁盘清理</span></button>';
+      m.classList.add("show");
+      m.querySelectorAll(".sm-item").forEach(function(b){
+        b.addEventListener("click", function(){
+          var a = b.getAttribute("data-app");
+          startOpen = false; renderStartMenu(); renderTaskbar();
+          if(a==="clean"){ openCleanFromMenu(); } else { openDesktopApp(a); }
+        });
+      });
+    }
+
+    /* ================= 打开应用（步骤判定入口） ================= */
+    function openDesktopApp(app){
+      if(app==="trash"){
+        toast("这是回收站，里面是删掉的东西。这个任务暂时不用它，没事的。");
+        startOpen=false; renderStartMenu(); renderTaskbar(); return;
+      }
+      if(app==="docs"){
+        toast("这是「我的文档」，放的都是重要文件，清理的时候千万别勾它哦。这个任务暂时不用打开它。");
+        startOpen=false; renderStartMenu(); renderTaskbar(); return;
+      }
+      openApp = app;
+      startOpen = false;
+      if(app==="settings"){ settingsPage = defaultSettingsPage(); }
+      if(app==="pc" && current==="disk"){ tryAction("open-pc"); }
+      else if(app==="settings" && (current==="wifi"||current==="sound"||current==="battery")){ tryAction("open-settings"); }
+      else if(app==="taskmgr" && current==="startup"){ tryAction("open-taskmgr"); }
+      renderAll();
+    }
+    function openCleanFromMenu(){
+      if(current==="disk" && target()==="open-cleanup"){
+        openApp = "cleanup"; advance(); renderAll();
+      } else if(current==="disk"){
+        openApp = "cleanup"; renderAll();
+      } else {
+        toast("「磁盘清理」是给 C 盘满了那个任务用的。先在左边选「C 盘满了」，再来用它哦。");
+      }
+    }
+    function defaultSettingsPage(){
+      if(current==="wifi") return "wifi";
+      if(current==="sound") return "sound";
+      if(current==="battery") return "battery";
+      return "wifi";
+    }
+    function closeWindow(){ openApp = null; renderWindow(); renderTaskbar(); }
+
+    /* ================= 窗口内容 ================= */
+    function winShell(icon, title, body){
+      return '<div class="win" role="dialog" aria-label="'+title+'">'
+        + '<div class="win-bar"><span class="wic">'+IC[icon]+'</span><span class="win-title">'+title+'</span>'
+        + '<span class="win-btns"><button type="button" class="win-btn" data-win="min" aria-label="最小化">—</button>'
+        + '<button type="button" class="win-btn" data-win="max" aria-label="最大化">▢</button>'
+        + '<button type="button" class="win-btn close" data-win="close" aria-label="关闭">✕</button></span></div>'
+        + '<div class="win-body">'+body+'</div></div>';
+    }
+    function renderWindow(){
+      var layer = $("winLayer");
+      if(!openApp){ layer.innerHTML=""; return; }
+      var html = "";
+      if(openApp==="pc") html = winShell("pc","此电脑", pcBody());
+      if(openApp==="cleanup") html = winShell("clean","磁盘清理", cleanupBody());
+      if(openApp==="settings") html = winShell("gear","设置", settingsBody());
+      if(openApp==="taskmgr") html = winShell("gauge","任务管理器", taskmgrBody());
+      layer.innerHTML = html;
+      bindWindow();
+    }
+    function bindWindow(){
+      var layer = $("winLayer");
+      layer.querySelectorAll("[data-win]").forEach(function(b){
+        b.addEventListener("click", function(){
+          var k = b.getAttribute("data-win");
+          if(k==="close") closeWindow();
+          else if(k==="min"){ closeWindow(); toast("窗口先收起来了。想继续，点任务栏上的图标就能再打开。"); }
+          else toast("这台假电脑的窗口大小刚刚好，不用放大啦。");
+        });
+      });
+      /* 此电脑 */
+      var cleanBtn = $("btnCleanup");
+      if(cleanBtn) cleanBtn.addEventListener("click", function(){
+        if(current==="disk" && tryAction("open-cleanup")){ openApp="cleanup"; renderWindow(); renderTaskbar(); }
+        else if(current==="disk"){ openApp="cleanup"; renderWindow(); }
+        else gentle("「磁盘清理」");
+      });
+      /* 磁盘清理 */
+      layer.querySelectorAll("[data-check]").forEach(function(box){
+        box.addEventListener("change", function(){
+          var key = box.getAttribute("data-check"), f = prog.disk.f;
+          if(key==="docs" && box.checked){
+            box.checked = false;
+            toast("等一下！「我的重要文件」不能清，那里面是你的照片和文档。好在这是假电脑，真文件一点没动。只勾上面那两项就好。");
+            return;
+          }
+          f.checks[key] = box.checked;
+          if(current==="disk" && target()==="cleanup-checks" && f.checks.temp && f.checks.recycle){
+            advance();
+          } else {
+            renderGuide();
+            var btn = $("btnDoClean");
+            if(btn) btn.disabled = !(f.checks.temp || f.checks.recycle);
+          }
+        });
+      });
+      var doClean = $("btnDoClean");
+      if(doClean) doClean.addEventListener("click", doCleanup);
+      /* 设置导航 */
+      layer.querySelectorAll("[data-nav]").forEach(function(b){
+        b.addEventListener("click", function(){
+          var page = b.getAttribute("data-nav");
+          settingsPage = page;
+          if(page==="wifi" && current==="wifi") tryAction("nav-wifi");
+          else if(page==="sound" && current==="sound") tryAction("nav-sound");
+          else if(page==="battery" && current==="battery") tryAction("nav-battery");
+          else if(page==="bluetooth" || page==="display"){ settingsPage = defaultSettingsPage(); toast("这一页这个任务用不上，我们回到要练的那一页。"); renderWindow(); return; }
+          renderWindow(); renderGuide();
+        });
+      });
+      /* WiFi */
+      var wifiSw = $("wifiSwitch");
+      if(wifiSw) wifiSw.addEventListener("click", function(){
+        var f = prog.wifi.f;
+        if(!f.wifiOn){
+          f.wifiOn = true;
+          if(current==="wifi") tryAction("wifi-on");
+          renderWindow(); renderGuide(); renderTaskbar();
+        } else {
+          f.wifiOn = false; f.wifiConnected = false;
+          toast("WiFi 又被关掉了，网络断开了。没关系，再点一次开关打开它就好。");
+          renderWindow(); renderTaskbar();
+        }
+      });
+      var connBtn = $("btnConnectHome");
+      if(connBtn) connBtn.addEventListener("click", function(){
+        prog.wifi.f.wifiConnected = true;
+        if(current==="wifi") tryAction("wifi-connect");
+        renderWindow(); renderGuide(); renderTaskbar();
+      });
+      layer.querySelectorAll("[data-wrongnet]").forEach(function(b){
+        b.addEventListener("click", function(){
+          toast("这个是别人家的 WiFi，连上也用不了，还得问人家密码。找「我家的 WiFi」点它右边的连接。");
+        });
+      });
+      /* 任务管理器 */
+      layer.querySelectorAll("[data-tab]").forEach(function(b){
+        b.addEventListener("click", function(){
+          prog.startup.f.tmTab = b.getAttribute("data-tab");
+          if(prog.startup.f.tmTab==="startup" && current==="startup") tryAction("tab-startup");
+          renderWindow(); renderGuide();
+        });
+      });
+      layer.querySelectorAll("[data-disable]").forEach(function(b){
+        b.addEventListener("click", function(){
+          var key = b.getAttribute("data-disable");
+          prog.startup.f.disabled[key] = true;
+          if(current==="startup" && target()==="disable-apps" && Object.keys(prog.startup.f.disabled).length>=3){
+            advance();
+          } else {
+            renderWindow(); renderGuide();
+          }
+        });
+      });
+      layer.querySelectorAll("[data-keep]").forEach(function(b){
+        b.addEventListener("click", function(){
+          toast("这个先别禁用哦：没有它打字、上网防护都会受影响。它影响低，不拖慢开机，留着就好。");
+        });
+      });
+      /* 声音 */
+      var unmute = $("btnUnmute");
+      if(unmute) unmute.addEventListener("click", function(){
+        prog.sound.f.unmuted = true;
+        if(current==="sound") tryAction("unmute");
+        renderWindow(); renderGuide(); renderTaskbar();
+      });
+      layer.querySelectorAll("[data-device]").forEach(function(b){
+        b.addEventListener("click", function(){
+          var dev = b.getAttribute("data-device");
+          if(dev==="speaker"){
+            prog.sound.f.speaker = true;
+            if(current==="sound") tryAction("pick-speaker");
+            renderWindow(); renderGuide(); renderTaskbar();
+          } else {
+            toast("选了它还是没声音哦：声音会跑去显示器，可显示器一般不带喇叭。选「扬声器（电脑自带）」那一行。");
+          }
+        });
+      });
+      var volRange = $("volRange");
+      if(volRange) volRange.addEventListener("input", function(){
+        var lab = $("volVal"); if(lab) lab.textContent = volRange.value;
+      });
+      var testBtn = $("btnTestSound");
+      if(testBtn) testBtn.addEventListener("click", function(){
+        prog.sound.f.tested = true;
+        playTestSound();
+        var bars = $("volBars"); if(bars) bars.classList.add("playing");
+        var note = $("testNote"); if(note) note.style.display = "block";
+        if(current==="sound"){ tryAction("test-sound"); }
+        setTimeout(function(){ var b2=$("volBars"); if(b2) b2.classList.remove("playing"); }, 2600);
+        renderGuide(); renderTaskbar();
+      });
+      /* 电池 */
+      var saverSw = $("saverSwitch");
+      if(saverSw) saverSw.addEventListener("click", function(){
+        var f = prog.battery.f;
+        f.saver = !f.saver;
+        if(f.saver && current==="battery") tryAction("saver-on");
+        renderWindow(); renderGuide();
+      });
+      var dimBtn = $("btnDim");
+      if(dimBtn) dimBtn.addEventListener("click", function(){
+        prog.battery.f.dimmed = true;
+        if(current==="battery") tryAction("dim");
+        renderWindow(); renderGuide();
+      });
+      var bgSw = $("bgSwitch");
+      if(bgSw) bgSw.addEventListener("click", function(){
+        var f = prog.battery.f;
+        f.bgOff = !f.bgOff;
+        if(f.bgOff && current==="battery") tryAction("bg-off");
+        renderWindow(); renderGuide();
+      });
+    }
+
+    /* ---- 此电脑 ---- */
+    function pcBody(){
+      var done = prog.disk.done;
+      var usedPct = done ? 68 : 97;
+      var freeText = done ? "还剩 38 GB，空间很宽裕" : "只剩 3.2 GB，快满了！";
+      var metaCls = done ? "good-t" : "bad";
+      return '<h3>这台电脑的硬盘</h3>'
+        + '<p class="muted">看看每个盘还剩多少地方。红色的就是快满了，要赶紧清。</p>'
+        + '<div class="drive"><div class="drive-head">'+IC.disk+'<span>C 盘（系统盘）</span>'
+        + (done ? '<span class="status-pill good">已清理，空间充足</span>' : '<span class="status-pill bad">空间不足</span>') + '</div>'
+        + '<div class="drive-track"><div class="drive-fill '+(done?"ok":"red")+'" style="width:'+usedPct+'%"></div></div>'
+        + '<div class="drive-meta"><span>一共 120 GB</span><span class="'+metaCls+'">'+freeText+'</span></div>'
+        + '<div class="btn-row"><button type="button" class="big-btn" id="btnCleanup">磁盘清理（清一清垃圾）</button></div></div>'
+        + '<div class="drive"><div class="drive-head">'+IC.disk+'<span>D 盘（存文件用）</span><span class="status-pill good">正常</span></div>'
+        + '<div class="drive-track"><div class="drive-fill ok" style="width:45%"></div></div>'
+        + '<div class="drive-meta"><span>一共 200 GB</span><span>还剩 110 GB，很宽裕</span></div></div>'
+        + (done ? '<p><strong>对比一下：</strong>清理前 C 盘红得发慌，只剩 3.2 GB；清理后变回绿色，还剩 38 GB。</p>' : '');
+    }
+    /* ---- 磁盘清理 ---- */
+    function cleanupBody(){
+      var f = prog.disk.f;
+      function row(key, name, desc, size, danger){
+        return '<label class="check-row'+(danger?" danger":"")+'"><input type="checkbox" data-check="'+key+'"'+(f.checks[key]?" checked":"")+(f.cleaned?" disabled":"")+'>'
+          + '<span><span class="cname">'+name+'</span><br><span class="cdesc">'+desc+'</span></span>'
+          + '<span class="csize">'+size+'</span></label>';
+      }
+      var canClean = (f.checks.temp || f.checks.recycle) && !f.cleaned;
+      return '<h3>磁盘清理</h3>'
+        + '<p class="muted">勾上想清掉的东西，再点「开始清理」。这里都是垃圾，清了不影响你正常用电脑。</p>'
+        + row("temp","临时文件","软件运行时留下的碎文件，没用了","2.1 GB",false)
+        + row("recycle","回收站","你之前删掉、还躺在回收站里的东西","1.8 GB",false)
+        + row("thumb","图片小图缓存","看图片时自动生成的小图，清了会自动再生成","0.4 GB",false)
+        + row("docs","我的重要文件","照片、文档都在这里，千万别勾！","8.6 GB",true)
+        + '<div class="btn-row"><button type="button" class="big-btn green" id="btnDoClean"'+(canClean?"":" disabled")+'>开始清理</button>'
+        + '<button type="button" class="big-btn ghost" id="btnBackPc">先不清理，回上一步</button></div>'
+        + '<div class="clean-progress" id="cleanProg"><p style="margin:10px 0 6px"><strong id="cleanMsg">正在清理，请稍等…</strong></p>'
+        + '<div class="drive-track"><div class="drive-fill ok" id="cleanFill" style="width:0%"></div></div></div>'
+        + (f.cleaned ? '<p style="margin-top:12px"><strong>清理完成！</strong>一共清出 3.9 GB。关掉这个窗口，回到「此电脑」看看 C 盘的变化。</p><div class="btn-row"><button type="button" class="big-btn" id="btnSeeResult">看看 C 盘现在怎么样</button></div>' : '');
+    }
+    function doCleanup(){
+      var f = prog.disk.f;
+      if(f.cleaning || f.cleaned) return;
+      if(!(f.checks.temp || f.checks.recycle)){
+        toast("先勾上至少一项再清理哦，比如「临时文件」。"); return;
+      }
+      if(current==="disk" && target()==="cleanup-checks"){
+        toast("还差一点：把「临时文件」和「回收站」两项都勾上，再点开始清理。"); return;
+      }
+      f.cleaning = true;
+      var progEl = $("cleanProg"), fill = $("cleanFill"), msg = $("cleanMsg"), btn = $("btnDoClean");
+      if(btn) btn.disabled = true;
+      if(progEl) progEl.classList.add("show");
+      var pct = 0;
+      var timer = setInterval(function(){
+        pct += 20;
+        if(fill) fill.style.width = pct + "%";
+        if(msg) msg.textContent = pct < 100 ? ("正在清理，请稍等… " + pct + "%") : "清理完成！";
+        if(pct >= 100){
+          clearInterval(timer);
+          f.cleaning = false; f.cleaned = true;
+          if(current==="disk"){ tryAction("do-clean"); }
+          renderWindow(); renderGuide(); renderTaskbar();
+        }
+      }, 420);
+    }
+    /* ---- 设置 ---- */
+    var SET_NAV = [
+      { page:"wifi", label:"网络和 WiFi", icon:"wifi" },
+      { page:"sound", label:"声音", icon:"vol" },
+      { page:"battery", label:"电池和电源", icon:"batt" },
+      { page:"bluetooth", label:"蓝牙", icon:"bolt" },
+      { page:"display", label:"显示", icon:"pc" }
+    ];
+    function settingsBody(){
+      var nav = SET_NAV.map(function(n){
+        return '<button type="button" data-nav="'+n.page+'" class="'+(settingsPage===n.page?"on":"")+'">'+IC[n.icon]+'<span>'+n.label+'</span></button>';
+      }).join("");
+      var main = "";
+      if(settingsPage==="wifi") main = wifiBody();
+      else if(settingsPage==="sound") main = soundBody();
+      else if(settingsPage==="battery") main = batteryBody();
+      return '<div class="settings-grid"><div class="set-nav">'+nav+'</div><div class="set-main">'+main+'</div></div>';
+    }
+    function wifiBody(){
+      var f = prog.wifi.f;
+      var status = !f.wifiOn ? '<span class="status-pill bad">WiFi 已关闭，连不上网</span>'
+        : (f.wifiConnected ? '<span class="status-pill good">已连接，可以上网</span>' : '<span class="status-pill mid">已打开，还没选网络</span>');
+      var list = "";
+      if(f.wifiOn){
+        list = '<div class="row-card"><div class="row-flex"><span style="width:24px;height:24px;display:inline-block">'+IC.wifi+'</span>'
+          + '<div class="grow"><div class="row-title">我家的 WiFi</div><div class="row-desc">'+(f.wifiConnected ? "已连接，信号满格" : "信号满格，是你家的网络")+'</div></div>'
+          + (f.wifiConnected ? '<span class="status-pill good">已连接</span>' : '<button type="button" class="mini-btn" id="btnConnectHome">连接</button>')
+          + '</div></div>'
+          + '<div class="row-card"><div class="row-flex"><span style="width:24px;height:24px;display:inline-block">'+IC.wifi+'</span>'
+          + '<div class="grow"><div class="row-title">隔壁老王家</div><div class="row-desc">别人家的，需要密码</div></div>'
+          + '<button type="button" class="mini-btn" data-wrongnet="1">连接</button></div></div>'
+          + '<div class="row-card"><div class="row-flex"><span style="width:24px;height:24px;display:inline-block">'+IC.wifi+'</span>'
+          + '<div class="grow"><div class="row-title">楼下小卖部</div><div class="row-desc">别人家的，需要密码</div></div>'
+          + '<button type="button" class="mini-btn" data-wrongnet="1">连接</button></div></div>';
+      } else {
+        list = '<p class="muted">WiFi 关着的时候，下面是空的，一个网络都搜不到。先把上面的开关打开。</p>';
+      }
+      return '<h3>网络和 WiFi</h3>'
+        + '<div class="row-card"><div class="row-flex"><div class="grow"><div class="row-title">WiFi 开关</div><div class="row-desc">'+(f.wifiOn?"开着，可以搜到附近的网络":"关着，所以上不了网")+'</div></div>'
+        + '<button type="button" class="switch'+(f.wifiOn?" on":"")+'" id="wifiSwitch" role="switch" aria-checked="'+f.wifiOn+'" aria-label="WiFi 开关"></button></div>'
+        + '<div style="margin-top:10px">'+status+'</div></div>'
+        + list
+        + (f.wifiConnected ? '<p><strong>好了！</strong>状态已经变成「已连接」，浏览器和微信都能正常用了。</p>' : '');
+    }
+    function soundBody(){
+      var f = prog.sound.f;
+      return '<h3>声音</h3>'
+        + '<div class="row-card"><div class="row-flex"><div class="grow"><div class="row-title">音量</div>'
+        + '<div class="row-desc">'+(f.unmuted ? "声音已打开，把音量滑杆拉到中间就合适" : "现在是静音状态，拉滑杆也没用，要先取消静音")+'</div></div>'
+        + (f.unmuted ? '<span class="status-pill good">有声音</span>' : '<span class="status-pill bad">已静音</span>') + '</div>'
+        + (f.unmuted ? "" : '<div class="btn-row"><button type="button" class="big-btn" id="btnUnmute">取消静音</button></div>')
+        + '<div class="row-flex" style="margin-top:8px"><span style="font-size:13px;color:#5a6b7a">小</span><input type="range" id="volRange" min="0" max="100" value="60" aria-label="音量大小"><span style="font-size:13px;color:#5a6b7a">大</span><strong id="volVal">60</strong></div></div>'
+        + '<p style="font-weight:700;margin:14px 0 8px">声音从哪里出来（选一个）</p>'
+        + '<button type="button" class="radio-row'+(f.speaker?" picked":"")+'" data-device="speaker"><input type="radio" name="dev" '+(f.speaker?"checked":"")+'><span><strong>扬声器（电脑自带）</strong><br><span class="muted">电脑自己的喇叭，选这个就能听见</span></span>'+(f.speaker?'<span class="status-pill good" style="margin-left:auto">正在使用</span>':"")+'</button>'
+        + '<button type="button" class="radio-row" data-device="monitor"><input type="radio" name="dev" '+(f.speaker?"":"checked")+'><span><strong>显示器</strong><br><span class="muted">现在选的是这个，可它没有喇叭，所以听不见</span></span>'+(f.speaker?"":'<span class="status-pill mid" style="margin-left:auto">当前选错了</span>')+'</button>'
+        + '<div class="row-card"><div class="row-title">测试一下</div><div class="row-desc">点下面的按钮，会放一段小音乐。能听见，就说明修好了。</div>'
+        + '<div class="btn-row"><button type="button" class="big-btn green" id="btnTestSound">播放测试声音</button></div>'
+        + '<div class="vol-bars" id="volBars"><i></i><i></i><i></i><i></i><i></i><i></i></div>'
+        + '<p id="testNote" style="display:none;margin:8px 0 0"><strong>听到啦！</strong>小绿条在跳，说明声音已经从扬声器出来了。</p></div>';
+    }
+    function batteryBody(){
+      var f = prog.battery.f;
+      var hours = (f.saver?1:0) + (f.dimmed?1:0) + (f.bgOff?1:0);
+      var remain = ["2 小时","2 小时 50 分","3 小时 40 分","4 小时 30 分"][hours];
+      var battPct = 46;
+      return '<h3>电池和电源</h3>'
+        + '<div class="row-card"><div class="row-flex"><span style="width:30px;height:30px;display:inline-block">'+(prog.battery.done?IC.battGood:IC.batt)+'</span>'
+        + '<div class="grow"><div class="row-title">电量还剩 '+battPct+'%</div><div class="row-desc">电池健康：良好（用了两年，这个状态很正常）</div></div>'
+        + '<span class="status-pill '+(hours===3?"good":"mid")+'">预计还能用 '+remain+'</span></div>'
+        + '<div class="drive-track" style="margin-top:10px"><div class="drive-fill '+(hours===3?"ok":"red")+'" style="width:'+battPct+'%;'+(hours===3?"":"background:linear-gradient(90deg,#e08a2e,#f2b04e)")+'"></div></div></div>'
+        + '<div class="row-card"><div class="row-flex"><div class="grow"><div class="row-title">省电模式</div><div class="row-desc">打开后，电脑会自动省着用电</div></div>'
+        + '<button type="button" class="switch green'+(f.saver?" on":"")+'" id="saverSwitch" role="switch" aria-checked="'+f.saver+'" aria-label="省电模式开关"></button></div></div>'
+        + '<div class="row-card"><div class="row-flex"><div class="grow"><div class="row-title">屏幕亮度：现在 100%（最亮，也最费电）</div><div class="row-desc">'+(f.dimmed?"已经调到 60%，看着舒服又省电":"屏幕是最费电的，调低一点能省不少")+'</div></div>'
+        + (f.dimmed ? '<span class="status-pill good">已调低</span>' : '<button type="button" class="mini-btn" id="btnDim">调低亮度</button>') + '</div></div>'
+        + '<div class="row-card"><div class="row-flex"><div class="grow"><div class="row-title">后台偷偷运行的软件</div><div class="row-desc">有 3 个软件你没打开，它们也在后台耗电</div></div>'
+        + '<button type="button" class="switch green'+(f.bgOff?"":" on")+'" id="bgSwitch" role="switch" aria-checked="'+(!f.bgOff)+'" aria-label="后台软件开关"></button></div>'
+        + '<div class="row-desc" style="margin-top:8px">'+(f.bgOff?"已关掉，它们不再偷偷耗电了":"开关现在是开着的（绿色），点一下关掉它")+'</div></div>'
+        + (hours===3 ? '<p><strong>三处都改好了！</strong>预计能用的时间从 2 小时变成了 4 小时 30 分。</p>' : '<p class="muted">每改好一处，上面的「预计还能用」就会变长一点。一共要改 3 处。</p>');
+    }
+    /* ---- 任务管理器 ---- */
+    var STARTUP_APPS = [
+      { key:"chat", name:"某聊天软件", color:"#2e9e63", letter:"聊", desc:"开机就自己打开，其实等用的时候再开也来得及" },
+      { key:"music", name:"某音乐软件", color:"#7a5fd0", letter:"音", desc:"开机就自己打开，占地方又拖慢开机" },
+      { key:"shop", name:"某购物软件", color:"#e08a2e", letter:"购", desc:"开机就弹广告，最烦人，关掉它" }
+    ];
+    function taskmgrBody(){
+      var f = prog.startup.f;
+      var tabs = '<div class="tabs">'
+        + '<button type="button" data-tab="process" class="'+(f.tmTab==="process"?"on":"")+'">正在运行</button>'
+        + '<button type="button" data-tab="startup" class="'+(f.tmTab==="startup"?"on":"")+'">启动</button>'
+        + '<button type="button" data-tab="perf" class="'+(f.tmTab==="perf"?"on":"")+'">性能</button></div>';
+      if(f.tmTab !== "startup"){
+        return '<h3>任务管理器</h3>' + tabs
+          + '<p class="muted">这里能看到电脑正在忙什么。我们要找的是「开机自动启动的软件」，请点上面那排字里的「启动」。</p>'
+          + '<div class="row-card"><div class="row-title">现在正在运行的东西</div><div class="row-desc">浏览器、文档、输入法……都在正常工作中，这个页面不用动。</div></div>';
+      }
+      var rows = STARTUP_APPS.map(function(a){
+        var dis = f.disabled[a.key];
+        return '<div class="app-row"><span class="aic" style="background:'+a.color+'">'+a.letter+'</span>'
+          + '<div class="grow" style="flex:1;min-width:0"><div class="row-title">'+a.name+'</div><div class="row-desc">'+a.desc+'</div></div>'
+          + '<span class="impact high">影响：高</span>'
+          + (dis ? '<button type="button" class="mini-btn off">已禁用</button>' : '<button type="button" class="mini-btn" data-disable="'+a.key+'">禁用</button>')
+          + '</div>';
+      }).join("");
+      var keep = '<div class="app-row"><span class="aic" style="background:#5a6b7a">输</span>'
+        + '<div class="grow" style="flex:1;min-width:0"><div class="row-title">输入法</div><div class="row-desc">打字要用它，别关</div></div>'
+        + '<span class="impact low">影响：低</span><button type="button" class="mini-btn" data-keep="1">禁用</button></div>'
+        + '<div class="app-row"><span class="aic" style="background:#0b6bcb">盾</span>'
+        + '<div class="grow" style="flex:1;min-width:0"><div class="row-title">安全软件</div><div class="row-desc">保护电脑的，别关</div></div>'
+        + '<span class="impact low">影响：低</span><button type="button" class="mini-btn" data-keep="1">禁用</button></div>';
+      var doneAll = Object.keys(f.disabled).length >= 3;
+      return '<h3>任务管理器</h3>' + tabs
+        + '<p class="muted">下面是开机时自己偷偷启动的软件。「影响：高」的就是拖慢开机的元凶，把它们禁用，下次开机就快了。禁用不是删除，软件还在，随时能自己打开。</p>'
+        + rows + keep
+        + (doneAll ? '<p><strong>都关好了！</strong>下次开机预计只要 40 秒，不用再干等了。</p>' : '<p class="muted">已经禁用了 '+Object.keys(f.disabled).length+' 个，还差 '+(3-Object.keys(f.disabled).length)+' 个。</p>');
+    }
+
+    /* ================= 渲染总入口 ================= */
+    function renderAll(){
+      renderTasks(); renderGuide(); renderDeskIcons(); renderWindow(); renderStartMenu(); renderTaskbar();
+    }
+
+    /* ================= 全局按钮 ================= */
+    $("hintBtn").addEventListener("click", function(){
+      var s = curStep(), box = $("hintBox");
+      if(!s){ box.textContent = "这个任务已经练完了，没有需要提示的步骤啦。"; }
+      else { box.textContent = "提示：" + s.hint; }
+      box.classList.toggle("show");
+    });
+    $("resetTaskBtn").addEventListener("click", function(){ resetTask(current); });
+    $("resetAllBtn").addEventListener("click", function(){
+      TASKS.forEach(function(t){ prog[t.id] = { step:0, done:false, f:freshFlags() }; });
+      openApp = null; startOpen = false;
+      $("allDone").classList.remove("show");
+      $("celebrate").classList.remove("show");
+      renderAll();
+      toast("全部重置好了，5 个任务都可以从头再练。");
+    });
+    $("celNext").addEventListener("click", function(){
+      $("celebrate").classList.remove("show");
+      var nxt = TASKS.filter(function(x){ return !prog[x.id].done; })[0];
+      if(nxt) selectTask(nxt.id);
+      else toast("5 个任务全部练完啦！你现在是家里的小电脑医生了。");
+    });
+    $("celAgain").addEventListener("click", function(){
+      $("celebrate").classList.remove("show");
+      resetTask(current);
+    });
+    /* 点桌面空白处关开始菜单 */
+    $("desktop").addEventListener("click", function(e){
+      if(startOpen && !e.target.closest(".start-menu") && !e.target.closest(".tb-start")){
+        startOpen = false; renderStartMenu(); renderTaskbar();
+      }
+    });
+    /* 清理窗口里的「回上一步 / 看看结果」按钮（事件委托兜底绑定） */
+    document.addEventListener("click", function(e){
+      if(e.target && e.target.id === "btnBackPc"){ openApp = "pc"; renderWindow(); renderTaskbar(); }
+      if(e.target && e.target.id === "btnSeeResult"){ openApp = "pc"; renderWindow(); renderTaskbar(); }
+    });
+    /* 时钟每分钟刷新 */
+    setInterval(renderTaskbar, 30000);
+
+    renderAll();
+    </script>
+  </body>
+</html>
